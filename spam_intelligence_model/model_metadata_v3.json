@@ -1,0 +1,23 @@
+{
+    "model_version": "V3",
+    "model_type": "TF-IDF + LinearSVC",
+    "class_weight": "balanced",
+    "training_records": 44358,
+    "validation_records": 9505,
+    "test_records": 9506,
+    "test_accuracy": 0.9971596886177151,
+    "test_spam_precision": 0.9962218787566547,
+    "test_spam_recall": 0.9991388219083707,
+    "test_spam_f1": 0.9976782182474847,
+    "confusion_matrix": [
+        [
+            3678,
+            22
+        ],
+        [
+            5,
+            5801
+        ]
+    ],
+    "saved_at": "2026-12-24T12:54:00.457744"
+}
