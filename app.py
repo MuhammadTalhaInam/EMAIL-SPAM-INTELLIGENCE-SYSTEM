@@ -3,6 +3,7 @@ import streamlit as st
 import pandas as pd
 import joblib
 import json
+import re
 from pathlib import Path
 from datetime import datetime
 
@@ -226,15 +227,67 @@ except Exception as e:
 # PREDICTION
 # --------------------------------------------------
 
+def looks_like_personal_correspondence(text):
+    """
+    Conservative safety layer: flag clear person-to-person messages for review
+    instead of presenting a potentially false SPAM verdict as certain.
+    It does not change the V3 model or its decision threshold.
+    """
+    clean = str(text).strip().lower()
+    words = re.findall(r"\b[\w']+\b", clean)
+
+    if len(words) < 7:
+        return False
+
+    promotional_or_risky = (
+        r"\b(unsubscribe|limited time|act now|click here|claim your|"
+        r"winner|congratulations|discount|coupon|special offer|"
+        r"verify your account|reset your password|wire transfer|"
+        r"bitcoin|crypto investment|earn money|guaranteed profit)\b"
+    )
+    if re.search(promotional_or_risky, clean):
+        return False
+
+    has_link = bool(re.search(r"(https?://|www\.)", clean))
+    if has_link:
+        return False
+
+    signals = [
+        bool(re.search(r"^\s*(hi|hello|hey|dear)\b", clean)),
+        bool(re.search(r"\b(thanks|thank you|regards|best regards|sincerely)\b", clean)),
+        bool(re.search(
+            r"\b(meeting|class|lecture|assignment|professor|"
+            r"lunch|tomorrow|see you|joining|schedule|"
+            r"let me know|talk soon|catch up|project update)\b", clean
+        )),
+        len(re.findall(r"\b(i|we|you|your|me|my|our)\b", clean)) >= 2,
+        bool(re.search(r"\b(please|could you|would you|looking forward)\b", clean)),
+    ]
+    return sum(signals) >= 2
+
+
 def predict_email(email_text):
     text = str(email_text)[:INPUT_LIMIT]
     features = vectorizer.transform([text])
     prediction = int(classifier.predict(features)[0])
     score = float(classifier.decision_function(features)[0])
 
+    label = "SPAM" if prediction == 1 else "HAM"
+    review_reason = None
+
+    # Preserve V3's prediction, but avoid an overconfident SPAM verdict for
+    # clear personal correspondence. REVIEW is not automatically marked HAM.
+    if prediction == 1 and looks_like_personal_correspondence(text):
+        label = "REVIEW"
+        review_reason = (
+            "This message has person-to-person communication signals. "
+            "Check it manually before treating it as spam."
+        )
+
     return {
-        "prediction": "SPAM" if prediction == 1 else "HAM",
-        "score": score
+        "prediction": label,
+        "score": score,
+        "review_reason": review_reason
     }
 
 def extract_email_text(row):
@@ -343,8 +396,9 @@ if page == "🏠 Overview":
 
     st.info(
         "Important: The displayed decision score is a classifier margin, "
-        "not a probability or confidence percentage. Predictions are advisory "
-        "and should be reviewed before acting on suspicious emails."
+        "not a probability or confidence percentage. Clear person-to-person "
+        "messages that V3 flags as Spam are marked NEEDS REVIEW rather than "
+        "being presented as a definite spam verdict. Always review suspicious emails."
     )
 
 # --------------------------------------------------
@@ -376,9 +430,20 @@ elif page == "✉️ Email Analyzer":
                 st.markdown(
                     '<div class="result-spam"><div class="result-sub">'
                     'CLASSIFICATION RESULT</div><h2>⚠ SPAM DETECTED</h2>'
-                    '<div class="result-sub">This message was classified as suspicious.</div></div>',
+                    '<div class="result-sub">V3 classified this message as suspicious.</div></div>',
                     unsafe_allow_html=True
                 )
+            elif result["prediction"] == "REVIEW":
+                st.markdown(
+                    '<div style="background:linear-gradient(120deg,#2b2108,#17140d);'
+                    'border:1px solid #e7bd00;border-radius:18px;padding:25px;text-align:center;">'
+                    '<div class="result-sub">CLASSIFICATION RESULT</div>'
+                    '<h2 style="color:#ffd400;font-size:34px;font-weight:900;">◉ NEEDS REVIEW</h2>'
+                    '<div class="result-sub">Personal-message signals detected. Verify manually before marking as spam.</div>'
+                    '</div>',
+                    unsafe_allow_html=True
+                )
+                st.warning(result["review_reason"])
             else:
                 st.markdown(
                     '<div class="result-ham"><div class="result-sub">'
@@ -471,13 +536,15 @@ elif page == "📁 Batch Analysis":
         total = len(result_df)
         spam_count = int((result_df["Prediction"] == "SPAM").sum())
         ham_count = int((result_df["Prediction"] == "HAM").sum())
+        review_count = int((result_df["Prediction"] == "REVIEW").sum())
         empty_count = int((result_df["Prediction"] == "EMPTY").sum())
 
-        x1, x2, x3, x4 = st.columns(4)
+        x1, x2, x3, x4, x5 = st.columns(5)
         x1.metric("TOTAL EMAILS", f"{total:,}")
         x2.metric("SPAM", f"{spam_count:,}")
         x3.metric("HAM", f"{ham_count:,}")
-        x4.metric("EMPTY", f"{empty_count:,}")
+        x4.metric("REVIEW", f"{review_count:,}")
+        x5.metric("EMPTY", f"{empty_count:,}")
 
         st.dataframe(result_df, use_container_width=True, height=380)
 
