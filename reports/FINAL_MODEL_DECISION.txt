@@ -1,0 +1,23 @@
+=================================================================
+EMAIL SPAM INTELLIGENCE — FINAL MODEL DECISION
+=================================================================
+
+PRODUCTION MODEL: V3
+EXPERIMENTAL CANDIDATE: V4
+
+                 V3             V4
+Accuracy         99.7160%       99.6739%
+Spam Precision   99.6222%       99.6731%
+Spam Recall      99.9139%       99.7933%
+Spam F1          99.7678%       99.7332%
+
+V3 Confusion Matrix: [[3678, 22], [5, 5801]]
+V4 Confusion Matrix: [[3681, 19], [12, 5794]]
+
+DECISION:
+Keep V3 as production model. Preserve V4 as an experimental
+candidate because it reduced false positives but missed more spam.
+
+V3 was not overwritten. Original dataset labels were not changed.
+Evaluation uses the same held-out test split.
+=================================================================

@@ -1,0 +1,49 @@
+{
+  "project": "Email Spam Intelligence System",
+  "finalized_date": "2026-12-26T16:32:47.685379",
+  "production_model": "V3",
+  "experimental_candidate": "V4",
+  "decision": "Keep V3 in production; preserve V4 as experimental candidate.",
+  "same_test_split_comparison": {
+    "V3": {
+      "accuracy": 0.9971596886177151,
+      "precision": 0.9962218787566547,
+      "recall": 0.9991388219083707,
+      "f1": 0.9976782182474847,
+      "confusion_matrix": [
+        [
+          3678,
+          22
+        ],
+        [
+          5,
+          5801
+        ]
+      ]
+    },
+    "V4": {
+      "accuracy": 0.9967389017462656,
+      "precision": 0.9967314639600895,
+      "recall": 0.9979331725800895,
+      "f1": 0.9973319562785093,
+      "confusion_matrix": [
+        [
+          3681,
+          19
+        ],
+        [
+          12,
+          5794
+        ]
+      ]
+    }
+  },
+  "reason": [
+    "V3 achieved higher accuracy and F1 on the same test split.",
+    "V4 reduced false positives from 22 to 19.",
+    "V4 increased missed spam from 5 to 12.",
+    "V3 remains the safer overall production choice based on this evaluation."
+  ],
+  "v3_overwritten": false,
+  "labels_changed": false
+}
